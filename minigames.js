@@ -125,6 +125,16 @@
   .mg-numpad { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; max-width: 520px; margin-inline: auto; }
   .mg-numpad button { min-width: 44px; height: 44px; border-radius: 10px; border: 2px solid rgba(36,48,58,.25); background: #fff; font-size: 20px; }
   .mg-numpad button.ok { background: var(--accent); color: #fff !important; border-color: var(--accent); padding: 0 12px; }
+  .sp-cells { display: inline-flex; flex-wrap: wrap; vertical-align: middle; padding-left: 2px; }
+  .sp-cells i { font-style: normal; width: 1.4em; height: 1.55em; display: inline-grid; place-items: center; border: 2px solid #d3c4a8; margin: 0 0 -2px -2px; background: #fffdf5; line-height: 1; }
+  .sp-cells i.sp { background: #efe7d6; }
+  .sp-cells i.q { color: var(--accent); position: relative; background: #fff3c4; }
+  .sp-cells i.q b { position: absolute; right: -2px; bottom: -4px; font-size: .55em; background: var(--accent); color: #fff; border-radius: 6px; padding: 1px 3px; font-weight: 400; }
+  .mg-prompt .sp-cells { font-size: 30px; margin: 6px 0; }
+  .mg-choice .sp-cells { font-size: 22px; margin-left: 8px; color: var(--ink); font-family: var(--font-body); }
+  .mg-choice .sp-cells i { font-family: var(--font-display); }
+  .mg-explain .sp-cells { font-size: 18px; }
+  .mg-holes.spell .mg-hole span { font-size: 19px; white-space: nowrap; background: #fff; border-radius: 10px; padding: 2px 6px; }
   .mg-banner { font-family: var(--font-display); font-size: 30px; background: #fff; border-radius: 16px; padding: 6px 20px; margin-bottom: 8px; border: 3px solid var(--ink); }
   .mg-banner span { display: inline-block; min-width: 30px; color: #aab; } .mg-banner span.got { color: var(--go); } .mg-banner span.now { color: var(--accent); text-decoration: underline; }
   .mg-banner small { font-size: 16px; color: var(--soft); }
@@ -188,9 +198,10 @@
   const av = who => '<span class="mg-av" style="background:' + (AV[who] || '#999') + '">' + esc(who[0]) + '</span>';
   const KIND = { batchim: ['✍️', '받침 찾기'], oddcard: ['🃏', '다른 카드 찾기'], spotdiff: ['🔍', '틀린 그림 찾기'], ladder: ['🪜', '사다리 오르기'],
     memory: ['🧠', '짝 맞추기'], order: ['🔢', '순서대로 누르기'], count: ['🧮', '개수 세기'], catch: ['🧺', '정답 공 받기'],
-    shooter: ['🚀', '총쏘기'], merge: ['✨', '합성 놀이'], runner: ['🏃', '달리기 점프'], maze: ['🌀', '미로 탈출'], mole: ['🔨', '두더지 잡기'], stairs: ['🧗', '무한 계단'] };
+    shooter: ['🚀', '총쏘기'], merge: ['✨', '합성 놀이'], runner: ['🏃', '달리기 점프'], maze: ['🌀', '미로 탈출'], mole: ['🔨', '두더지 잡기'], stairs: ['🧗', '무한 계단'],
+    spellpick: ['👂', '듣고 바른 문장 고르기'], spellblank: ['✍️', '받침 채우기'], spellspace: ['📏', '띄어쓰기'] };
   const QKIND = { gugu: ['✖️', '구구단 퀴즈'], add2: ['➕', '덧셈 퀴즈'], sub2: ['➖', '뺄셈 퀴즈'], situation: ['💬', '생활 퀴즈'] };
-  const kindOf = s => s.game === 'quiz' ? QKIND[s.kind] : KIND[s.game];
+  const kindOf = s => s.game === 'quiz' ? QKIND[s.kind] : s.kind === 'spell' ? [KIND[s.game][0], '바른 낱말 ' + ({ catch: '공 받기', mole: '두더지', shooter: '격파' }[s.game] || KIND[s.game][1])] : KIND[s.game];
 
   let active = false, onKey = null, onKeyUp = null, game = null, chapter = null;
   // Esc를 누르면 바로 끄지 않고 한 번 물어봐요. 물어보는 동안 게임은 멈춰요. 기본 선택은 「계속하기」
@@ -304,8 +315,8 @@
   }
   // 3D 학교에서 퀘스트로 미니게임 하나만 실행: SomiGames.play('c2-01', win => ...)
   let questCb = null;
-  function play(id, cb) {
-    const c = CH.find(x => x.missions && x.missions.some(m => m[0] === id));
+  function play(id, cb, extra) {
+    const c = extra ? { ch: 0, title: extra.name, theme: extra.theme || {}, missions: [[id, extra.name, extra.spec]] } : CH.find(x => x.missions && x.missions.some(m => m[0] === id));
     if (!c || !c.theme) { if (cb) cb(false); return; }
     stopGame(); open(); chapter = c; questCb = cb || null;
     if (window.SomiSound) SomiSound.music('game');
@@ -406,15 +417,16 @@
       if (q.speak && window.SomiSound) SomiSound.say(who || '선생님', q.speak);
       setStatus('맞힘 ' + right + ' / ' + need);
       let h = '<div class="mg-q"><div class="mg-dots">' + qs.map((x, i) => '<i class="' + (marks[i] || '') + (i === qi ? ' now' : '') + '"></i>').join('') + '</div><div class="mg-prompt">' + q.prompt + '</div>';
-      if (q.mode === 'pick') h += '<div class="mg-choices">' + q.choices.map((c, i) => '<button type="button" class="mg-choice" data-i="' + i + '"><span>' + (i + 1) + '</span>' + esc(c) + '</button>').join('') + '</div><div class="mg-hint">번호를 눌러요</div>';
+      if (q.mode === 'pick') h += '<div class="mg-choices">' + q.choices.map((c, i) => '<button type="button" class="mg-choice" data-i="' + i + '"><span>' + (i + 1) + '</span>' + (q.choiceHtml ? q.choiceHtml[i] : esc(c)) + '</button>').join('') + '</div><div class="mg-hint">번호를 눌러요</div>';
       else {
         h += '<div class="mg-ans"><span class="mg-ansbox"></span>' + (q.unit ? '<span>' + esc(q.unit) + '</span>' : '') + '</div><div class="mg-hint">' +
           (q.mode === 'num' ? '숫자를 누르고 <kbd>스페이스</kbd>' : '자음을 누르고 <kbd>스페이스</kbd>') + ' · 지우기 <kbd>←</kbd></div><div class="mg-numpad">' +
           (q.mode === 'num' ? '1234567890'.split('') : PAD_JAMO.split('')).map(d => '<button type="button" data-d="' + d + '">' + d + '</button>').join('') +
           '<button type="button" data-d="del">⌫</button><button type="button" data-d="ok" class="ok">확인</button></div>';
       }
-      h += '<div class="mg-hintrow"><button type="button" class="mg-btn mg-hb">💡 힌트<kbd>H</kbd></button><div class="mg-hintbox"></div></div><div class="mg-explain"></div></div>';
+      h += '<div class="mg-hintrow">' + (q.replay ? '<button type="button" class="mg-btn mg-rb">🔊 다시 듣기<kbd>0</kbd></button>' : '') + '<button type="button" class="mg-btn mg-hb">💡 힌트<kbd>H</kbd></button><div class="mg-hintbox"></div></div><div class="mg-explain"></div></div>';
       el.innerHTML = h;
+      const rb = el.querySelector('.mg-rb'); if (rb) rb.addEventListener('click', replay);
       el.querySelector('.mg-hb').addEventListener('click', hint);
       el.querySelectorAll('.mg-choice').forEach(b => b.addEventListener('click', () => submit(String(+b.dataset.i + 1))));
       el.querySelectorAll('.mg-numpad button').forEach(b => b.addEventListener('click', () => { const d = b.dataset.d; if (d === 'del') type(''); else if (d === 'ok') submit(typed); else type(d); }));
@@ -433,6 +445,7 @@
       if (q.onHint) q.onHint(el);
     }
     const isHint = ev => ev.code === 'KeyH' || ev.key === 'h' || ev.key === 'H' || ev.key === 'ㅗ';
+    function replay() { const q = qs[qi]; if (q.speak && window.SomiSound) SomiSound.say(who || '선생님', q.speak); sfx.tap(); }
     function upd() { const b = el.querySelector('.mg-ansbox'); if (b) b.textContent = typed || '?'; }
     function type(d) {
       if (lock) return;
@@ -447,7 +460,7 @@
       const q = qs[qi], ok = String(v) === String(q.answer);
       if (q.mode === 'pick') { const btns = el.querySelectorAll('.mg-choice'); btns[q.answer - 1].classList.add('ok'); if (!ok && btns[v - 1]) btns[v - 1].classList.add('no'); }
       else { typed = String(v); upd(); el.querySelector('.mg-ans').classList.add(ok ? 'ok' : 'no'); }
-      if (!ok) { el.querySelector('.mg-explain').textContent = q.explain || ''; sfx.bad(); } else { right++; sfx.good(); }
+      if (!ok) { const ex = el.querySelector('.mg-explain'); if (q.explainHtml) ex.innerHTML = q.explainHtml; else ex.textContent = q.explain || ''; sfx.bad(); } else { right++; sfx.good(); }
       marks[qi] = ok ? 'ok' : 'no';
       setStatus('맞힘 ' + right + ' / ' + need);
       setTimeout(() => { qi++; if (qi >= qs.length) done(right >= need); else show(); }, ok ? 800 : 2400);
@@ -456,6 +469,7 @@
     return { key: ev => {
       const q = qs[qi];
       if (isHint(ev)) { hint(); return; }
+      if (q.replay && digitOf(ev) === '0') { replay(); return; }
       if (q.mode === 'pick') { const d = digitOf(ev); if (d && +d >= 1 && +d <= q.choices.length) submit(d); return; }
       if (ev.key === 'Backspace' || ev.key === 'ArrowLeft' || ev.key === 'Delete') type('');
       else if (isGo(ev.key)) submit(typed);
@@ -472,8 +486,17 @@
       explain: '일의 자리 ' + (a % 10) + '에서 ' + eul(b % 10) + ' 못 빼니까 10을 빌려 와서 ' + (a % 10 + 10) + '−' + (b % 10) + '=' + (a % 10 + 10 - b % 10) + '. 답은 ' + ans };
   }
   // 게임 속 정답 문제 (공 받기, 총쏘기, 두더지)
+  let lastSpell = null;
   function qFor(s) {
     let q;
+    if (s.kind === 'spell') {
+      const pool = s.items.length > 1 ? s.items.filter(x => x !== lastSpell) : s.items, it = pick(pool); lastSpell = it;
+      const blank = it.raw.replace(it.word, '□'.repeat(Array.from(it.word).length));
+      q = { text: it.sent.split(' ').map(w => w === it.raw ? blank : w).join(' '), ans: it.word, bad: it.bad.slice(), speak: it.sent,
+        hint: '「' + esc(it.sent) + '」 소리 나는 대로 쓰지 않아요! 받침과 모음을 잘 봐요.' };
+      if (window.SomiSound) SomiSound.say(s.who || '선생님', it.sent);
+      return q;
+    }
     if (s.kind === 'add2') { const p = addPair(); q = { text: p.a + ' + ' + p.b + ' = ?', hint: addHint(p.a, p.b), ans: p.ans, bad: [p.ans + 10, p.ans - 10, p.ans + 1, p.ans - 1, p.ans + 2] }; }
     else if (s.kind === 'sub2') { const p = subPair(); q = { text: p.a + ' − ' + p.b + ' = ?', hint: subHint(p.a, p.b), ans: p.ans, bad: [p.ans + 10, p.ans - 10, p.ans + 1, p.ans - 1, p.ans - 2] }; }
     else { const p = guguPair(s.dans || [7]); q = { text: p.a + ' × ' + p.b + ' = ?', hint: guguHint(p.a, p.b), ans: p.ans, bad: [p.ans + p.a, p.ans - p.a, p.ans + 1, p.ans - 1, p.a * (p.b + 2)] }; }
@@ -491,6 +514,50 @@
     }
     const qs = []; for (let i = 0; i < s.n; i++) { const q = numQ(s.kind, s.dans || [7]); q.speak = q.prompt.includes('mg-vert') ? (q.prompt.match(/\d+/g) || []).slice(0, 2).join(s.kind === 'add2' ? ' 더하기 ' : ' 빼기 ') + '는?' : q.prompt; qs.push(q); }
     return inputQuiz(el, qs, s.need, done, s.who);
+  };
+  // ---------- 받아쓰기 (2단계) ----------
+  const SPELL = () => window.SomiSpell;
+  const cells = (str, qi, mark) => '<span class="sp-cells">' + Array.from(str).map((ch, i) => ch === ' ' ? '<i class="sp"></i>' : '<i' + (i === qi ? ' class="q"' : '') + '>' + esc(ch) + (i === qi && mark ? '<b>' + mark + '</b>' : '') + '</i>').join('') + '</span>';
+  const sayClean = t => t.replace(/[“”‘’"']/g, '');
+  function spellSents(s) { let a = s.sents.slice(); if (s.n && s.n < a.length) a = shuffle(a).slice(0, s.n); return a; }
+  // 듣고 바르게 쓴 문장 고르기: 틀린 문장은 소리 나는 대로 쓴 것(없으면 띄어쓰기 틀린 것)
+  function pickQ(sent, wrongs, prompt) {
+    const c = shuffle([sent].concat(wrongs.slice(0, 2)));
+    return { mode: 'pick', speak: sayClean(sent), replay: true, prompt, choices: c, choiceHtml: c.map(x => cells(x)), answer: c.indexOf(sent) + 1,
+      explainHtml: '정답은 ' + cells(sent) };
+  }
+  GAMES.spellpick = (el, s, th, done) => {
+    const S = SPELL(), list = spellSents(s);
+    const qs = list.map((sent, i) => {
+      let w = shuffle(S.misspell(sent));
+      if (w.length < 2) w = w.concat(shuffle(S.misspace(sent))).slice(0, 2);
+      return pickQ(sent, w, '<div class="mg-big">🔊</div><div>' + (s.test ? (i + 1) + '번 문제! ' : '') + '잘 듣고 <b>바르게 쓴 문장</b>의 번호를 눌러요</div>');
+    });
+    return inputQuiz(el, qs, Math.min(s.need, qs.length), done, s.who);
+  };
+  GAMES.spellspace = (el, s, th, done) => {
+    const S = SPELL(), list = spellSents(s);
+    const qs = list.map(sent => pickQ(sent, shuffle(S.misspace(sent)), '<div class="mg-big">📏</div><div>잘 듣고 <b>바르게 띄어 쓴 문장</b>을 골라요. 빈칸이 띄어 쓴 곳이에요</div>'));
+    return inputQuiz(el, qs, Math.min(s.need, qs.length), done, s.who);
+  };
+  // 받침 채우기: 그 문장에서 제일 헷갈리는 글자의 받침. 홑받침과 ㄲ·ㅆ은 자음 키, 겹받침은 번호로 골라요
+  GAMES.spellblank = (el, s, th, done) => {
+    const S = SPELL(), list = spellSents(s);
+    const qs = list.map(sent => {
+      const a = Array.from(sent), i = S.hardSyllable(sent), { c, v, j } = S.dec(a[i]), bare = S.enc(c, v, 0), ans = JONG[j];
+      const shown = a.slice(); shown[i] = bare;
+      const prompt = cells(shown.join(''), i, '?') + '<div style="margin-top:8px">잘 듣고 <b>「' + bare + '」</b>에 들어갈 받침을 ' + (S.SPLIT[j] ? '골라요' : '자음 키로 눌러요') + '</div>';
+      const explainHtml = '정답은 <b>' + ans + '</b>! ' + cells(sent, i) + (j === 2 || j === 20 ? ' (Shift를 누른 채로 ' + (j === 2 ? 'ㄱ' : 'ㅅ') + ')' : '');
+      if (S.SPLIT[j]) {
+        const ch = shuffle([ans].concat(S.SPLIT[j]));
+        return { mode: 'pick', speak: sayClean(sent), replay: true, prompt, choices: ch, choiceHtml: ch.map(x => '<b style="font-size:34px;margin-left:10px;font-family:var(--font-display);font-weight:400">' + x + '</b>'), answer: ch.indexOf(ans) + 1, explainHtml };
+      }
+      const grp = JGROUPS.find(g => g.includes(j)) || [], basic = [1, 4, 7, 8, 16, 17, 19, 21];
+      const cand = shuffle([ans].concat(shuffle(grp.concat(S.JCONF[j] || [], basic).map(k => JONG[k]).filter((x, k, arr) => x && x !== ans && PAD_JAMO.includes(x) && arr.indexOf(x) === k)).slice(0, 2)));
+      return { mode: 'jamo', answer: ans, speak: sayClean(sent), replay: true, cand, prompt, explainHtml,
+        hint: '천천히 소리 내어 읽어 봐요. 정답은 ' + cand.map(x => '<b>' + x + '</b>').join(', ') + ' 중 하나예요! (노란 키)' };
+    });
+    return inputQuiz(el, qs, Math.min(s.need, qs.length), done, s.who);
   };
   GAMES.count = (el, s, th, done) => {
     const qs = [];
@@ -743,8 +810,9 @@
       if (flash > 0) { ctx.fillStyle = flashOk ? 'rgba(47,163,107,.18)' : 'rgba(224,87,79,.18)'; ctx.fillRect(0, 0, W, H); }
       ctx.fillStyle = '#fff'; ctx.strokeStyle = '#24303a'; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.roundRect ? ctx.roundRect(40, 18, W - 80, 70, 18) : ctx.rect(40, 18, W - 80, 70); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#24303a'; ctx.font = '40px Jua, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(q.text, W / 2, 55);
+      ctx.fillStyle = '#24303a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; fitText(ctx, q.text, W / 2, 55, W - 110, 40);
       items.forEach(it => {
+        if (s.kind === 'spell') { tag(ctx, it.x, it.y, it.val, style === 'bubble' ? 'rgba(170,220,255,.85)' : style === 'star' ? '#ffe17a' : '#fff', style === 'bubble' ? '#7bbbe6' : style === 'star' ? '#e9a90c' : '#ff7a59', '#24303a'); return; }
         ctx.beginPath(); ctx.arc(it.x, it.y, 32, 0, Math.PI * 2);
         ctx.fillStyle = style === 'bubble' ? 'rgba(170,220,255,.75)' : style === 'star' ? '#ffe17a' : '#fff'; ctx.fill();
         ctx.lineWidth = 3; ctx.strokeStyle = style === 'bubble' ? '#7bbbe6' : style === 'star' ? '#e9a90c' : '#ff7a59'; ctx.stroke();
@@ -755,6 +823,20 @@
     return { key: ev => { if (isHintKey(ev)) hb.show(); else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') held[ev.key] = true; }, keyUp: ev => { held[ev.key] = false; }, destroy: stop };
   };
 
+  // 긴 글자를 칸에 맞춰 줄여 쓰기, 낱말 알약 그리기 (받아쓰기 게임)
+  function fitText(ctx, text, x, y, maxW, px) {
+    ctx.font = px + 'px Jua, sans-serif';
+    const w = ctx.measureText(text).width; if (w > maxW) ctx.font = Math.max(14, Math.floor(px * maxW / w)) + 'px Jua, sans-serif';
+    ctx.fillText(text, x, y);
+  }
+  function tag(ctx, x, y, text, fillC, strokeC, inkC) {
+    ctx.font = '24px Jua, sans-serif';
+    const w = Math.max(64, ctx.measureText(text).width + 26), h = 48;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - h / 2, w, h, 22) : ctx.rect(x - w / 2, y - h / 2, w, h);
+    ctx.fillStyle = fillC; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = strokeC; ctx.stroke();
+    ctx.fillStyle = inkC; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + 1);
+    return w;
+  }
   // 게임 속 문제용 💡 힌트 버튼 (H 키)
   const isHintKey = ev => ev.code === 'KeyH' || ev.key === 'h' || ev.key === 'H' || ev.key === 'ㅗ';
   function hintBar(el, getQ) {
@@ -785,7 +867,7 @@
     function wave() {
       q = qFor(s); hb.clear(); tg.length = 0;
       const vals = shuffle([q.ans].concat(shuffle(q.bad.slice()).slice(0, 2))), xs = shuffle([90, 240, 390]);
-      vals.forEach((v, i) => tg.push({ x: xs[i], y: 130 + rnd(-20, 20), v: 16 + score * 2, val: v, ph: Math.random() * 6 }));
+      vals.forEach((v, i) => tg.push({ x: xs[i], y: 130 + rnd(-20, 20) + (s.kind === 'spell' ? i * 45 - 5 : 0), v: (s.kind === 'spell' ? 11 : 16) + score * 2, val: v, ph: Math.random() * 6 }));
     }
     function fire() { if (over || cool > 0) return; shots.push({ x: sx, y: H - 120 }); cool = 0.22; SS('shoot') || tone([880], 'square', 0.05, 0, 0.05); }
     if (answer) wave();
@@ -796,10 +878,10 @@
       sx = Math.max(30, Math.min(W - 30, sx));
       if (!answer) { spawn -= dt; if (spawn <= 0) { spawn = Math.max(0.6, 1.2 - score * 0.04); tg.push({ x: rnd(40, W - 40), y: -30, v: 70 + score * 3, val: '', ph: 0 }); } }
       shots.forEach(b => { b.y -= 560 * dt; });
-      tg.forEach(o => { o.y += o.v * dt; if (answer) o.x += Math.sin(t * 1.5 + o.ph) * 30 * dt; });
+      tg.forEach(o => { o.y += o.v * dt; if (answer) o.x += Math.sin(t * 1.5 + o.ph) * (s.kind === 'spell' ? 12 : 30) * dt; if (o.w) o.x = Math.max(o.w / 2 + 4, Math.min(W - o.w / 2 - 4, o.x)); });
       for (let i = tg.length - 1; i >= 0; i--) {
         const o = tg[i];
-        const hit = shots.findIndex(b => Math.hypot(b.x - o.x, b.y - o.y) < 36);
+        const hit = shots.findIndex(b => o.w ? Math.abs(b.x - o.x) < o.w / 2 + 4 && Math.abs(b.y - o.y) < 30 : Math.hypot(b.x - o.x, b.y - o.y) < 36);
         if (hit >= 0) {
           shots.splice(hit, 1); tg.splice(i, 1);
           if (!answer || o.val === q.ans) {
@@ -821,8 +903,9 @@
       if (flash > 0) { ctx.fillStyle = flashOk ? 'rgba(80,220,140,.18)' : 'rgba(255,90,80,.22)'; ctx.fillRect(0, 0, W, H); }
       ctx.fillStyle = '#fff'; stars.forEach(st => { st[1] = (st[1] + st[2] * 20 * dt) % H; ctx.globalAlpha = 0.4 + 0.3 * Math.sin(t * 3 + st[0]); ctx.fillRect(st[0], st[1], st[2], st[2]); }); ctx.globalAlpha = 1;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      if (answer) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(40, 16, W - 80, 64, 18) : ctx.rect(40, 16, W - 80, 64); ctx.fill(); ctx.fillStyle = '#24303a'; ctx.font = '38px Jua, sans-serif'; ctx.fillText(q.text, W / 2, 49); }
+      if (answer) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(40, 16, W - 80, 64, 18) : ctx.rect(40, 16, W - 80, 64); ctx.fill(); ctx.fillStyle = '#24303a'; fitText(ctx, q.text, W / 2, 49, W - 110, 38); }
       tg.forEach(o => {
+        if (answer && s.kind === 'spell') { o.w = tag(ctx, o.x, o.y, o.val, '#7d5fff', '#fff', '#fff'); return; }
         if (answer) {
           ctx.fillStyle = '#7d5fff'; ctx.beginPath(); ctx.arc(o.x, o.y, 34, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(o.x - 12, o.y - 14, 7, 0, Math.PI * 2); ctx.arc(o.x + 12, o.y - 14, 7, 0, Math.PI * 2); ctx.fill();
@@ -1131,7 +1214,7 @@
   // 두더지 잡기: 방향키로 망치 이동, 스페이스로 콩! mode plain = 숫자몬 잡기, answer = 정답 두더지만
   GAMES.mole = (el, s, th, done) => {
     const answer = s.mode === 'answer', need = s.need;
-    el.innerHTML = (answer ? '<div class="mg-banner"></div>' : '') + '<div class="mg-holes">' + Array.from({ length: 9 }, (_, i) => '<div class="mg-hole" data-i="' + i + '"><span></span></div>').join('') + '</div><div class="mg-hint">방향키로 움직이고 <kbd>스페이스</kbd>로 콩!</div>';
+    el.innerHTML = (answer ? '<div class="mg-banner"></div>' : '') + '<div class="mg-holes' + (s.kind === 'spell' ? ' spell' : '') + '">' + Array.from({ length: 9 }, (_, i) => '<div class="mg-hole" data-i="' + i + '"><span></span></div>').join('') + '</div><div class="mg-hint">방향키로 움직이고 <kbd>스페이스</kbd>로 콩!</div>';
     const holes = Array.from(el.querySelectorAll('.mg-hole')), bn = el.querySelector('.mg-banner');
     const hb = answer ? hintBar(el, () => q) : null;
     let sel = 4, score = 0, life = 3, time = s.time || 40, over = false, q = null, nextPop = 0.6, last = performance.now();

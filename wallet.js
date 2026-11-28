@@ -5,6 +5,10 @@
   const NAMES = {};
   CHAPTERS.forEach(c => c.missions.forEach(([id, name]) => { NAMES[id] = name; }));
   const TOTAL = Object.keys(NAMES).length;
+  // 2단계 받아쓰기 코인 (spelling.js): 16회 × 10개
+  const SP = window.SomiSpell, NAMES2 = (SP && SP.NAMES) || {};
+  Object.assign(NAMES, NAMES2);
+  const TOTAL2 = Object.keys(NAMES2).length;
   const LS_KEY = 'somi-coins-v1';
   let coins = {};
   let docRef = null;
@@ -12,6 +16,8 @@
   try { coins = JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {}; } catch (e) { coins = {}; }
   function saveLocal() { try { localStorage.setItem(LS_KEY, JSON.stringify(coins)); } catch (e) {} }
   function count() { return Object.keys(coins).filter(id => NAMES[id]).length; }
+  function count1() { return Object.keys(coins).filter(id => NAMES[id] && !NAMES2[id]).length; }
+  function count2() { return Object.keys(coins).filter(id => NAMES2[id]).length; }
 
   const css = document.createElement('style');
   css.textContent = `
@@ -72,10 +78,19 @@
   function render() {
     document.getElementById('wallet-count').textContent = count();
     if (modal.hidden) return;
-    const n = count();
+    const n = count1(), n2 = count2();
     let html = '<div class="card"><header><h2><span class="coin">소</span>소미 지갑</h2><p class="total" style="margin:2px 0 0">상경초등학교 1학년 3반 20번 소미</p>' +
-      '<p class="total">모은 소미 코인 <b>' + n + '</b> / ' + TOTAL + '개</p>' +
-      '<div class="bar"><i style="width:' + (100 * n / TOTAL) + '%"></i></div></header><div class="list">';
+      '<p class="total">1단계 소미 코인 <b>' + n + '</b> / ' + TOTAL + '개</p>' +
+      '<div class="bar"><i style="width:' + (100 * n / TOTAL) + '%"></i></div>' +
+      (TOTAL2 ? '<p class="total">2단계 받아쓰기 코인 <b>' + n2 + '</b> / ' + TOTAL2 + '개</p><div class="bar"><i style="width:' + (100 * n2 / TOTAL2) + '%"></i></div>' : '') + '</header><div class="list">';
+    if (SP && TOTAL2) {
+      html += '<section><h3>2단계 · 받아쓰기 급수표<span>' + n2 + ' / ' + TOTAL2 + '</span></h3><ul>';
+      SP.ROUNDS.forEach((R, i) => {
+        const ids = Object.keys(NAMES2).filter(id => id.startsWith('b' + (i < 9 ? '0' : '') + (i + 1) + '-')), got = ids.filter(id => coins[id]).length;
+        html += '<li class="' + (got ? '' : 'off') + '"><span class="coin' + (got === ids.length ? '' : ' off') + '">' + (got === ids.length ? '소' : got) + '</span>' + (i + 1) + '회 · ' + R[0] + ' (' + got + '/' + ids.length + ')</li>';
+      });
+      html += '</ul></section>';
+    }
     CHAPTERS.forEach(c => {
       const got = c.missions.filter(([id]) => coins[id]).length;
       html += '<section><h3>' + c.ch + '장 · ' + c.title + '<span>' + got + ' / ' + c.missions.length + '</span></h3>';
@@ -170,5 +185,5 @@
   }).catch(() => {});
 
   render();
-  window.SomiWallet = { award, open, close, count, has: id => !!coins[id] };
+  window.SomiWallet = { award, open, close, count, count1, count2, has: id => !!coins[id] };
 })();
