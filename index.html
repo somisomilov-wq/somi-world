@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1b1640">
-<link rel="manifest" href="manifest.json?v=1792897734">
+<link rel="manifest" href="manifest.json?v=1795000000">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>소미 월드</title>
@@ -129,7 +129,8 @@
   .done .card { background: #fffdf8; border-radius: 22px; padding: 26px 30px; text-align: center; max-width: 420px; margin: 0 16px; border: 3px solid var(--ink); }
   .done h2 { margin: 0 0 6px; font-family: var(--font-display); font-weight: 400; font-size: 30px; color: var(--go); }
   .done p { margin: 0 0 16px; font-size: 16px; line-height: 1.5; }
-  .done button { text-align: center; }
+  .done button { text-align: center; margin: 4px; }
+  .done button.lit { background: #fff3c4; box-shadow: 0 0 0 3px #ff9b3d; }
   button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   .hidden-when-dialog { transition: opacity 0.2s; }
   body.talking .pad, body.talking .side { opacity: 0; pointer-events: none; }
@@ -190,18 +191,19 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="lib/GLTFLoader.js?v=1792897734"></script>
-<script src="chars.js?v=1792897734"></script>
-<script src="assets.js?v=1792897734"></script>
-<script src="fx.js?v=1792897734"></script>
-<script src="config.js?v=1792897734"></script>
-<script src="audio.js?v=1792897734"></script>
-<script src="title.js?v=1792897734"></script>
-<script src="missions.js?v=1792897734"></script>
-<script src="quests.js?v=1792897734"></script>
-<script src="wallet.js?v=1792897734"></script>
-<script src="minigames.js?v=1792897734"></script>
-<script src="style.js?v=1792897734"></script>
+<script src="lib/GLTFLoader.js?v=1795000000"></script>
+<script src="chars.js?v=1795000000"></script>
+<script src="assets.js?v=1795000000"></script>
+<script src="fx.js?v=1795000000"></script>
+<script src="config.js?v=1795000000"></script>
+<script src="audio.js?v=1795000000"></script>
+<script src="title.js?v=1795000000"></script>
+<script src="missions.js?v=1795000000"></script>
+<script src="quests.js?v=1795000000"></script>
+<script src="spelling.js?v=1795000000"></script>
+<script src="wallet.js?v=1795000000"></script>
+<script src="minigames.js?v=1795000000"></script>
+<script src="style.js?v=1795000000"></script>
 <script>
 (function () {
   // ===================================================================
@@ -1363,6 +1365,35 @@
   const sfx = n => window.SomiSound && SomiSound.play(n);
   function setMission(html) { if (ui.mission.innerHTML !== html && /<b>|!/.test(html)) sfx('pop'); ui.mission.innerHTML = html; }
   const coin = id => window.SomiWallet && SomiWallet.award(id);
+  // 가운데 카드 (하루 끝 등): 버튼은 클릭이나 스페이스·엔터·E로 누르고 ←→로 골라요. auto: 몇 초 뒤 첫 버튼이 저절로 눌려요
+  let card = null;
+  function showCard(title, html, buttons, auto) {
+    if (card && card.timer) clearInterval(card.timer);
+    ui.done.querySelector('h2').textContent = title;
+    ui.done.querySelector('p').innerHTML = html;
+    ui.done.querySelectorAll('button').forEach(b => b.remove());
+    const box = ui.done.querySelector('.card');
+    const btns = buttons.map((b, i) => { const e = document.createElement('button'); e.type = 'button'; e.textContent = b.label; e.addEventListener('click', () => pressCard(i)); box.appendChild(e); return e; });
+    card = { buttons, btns, sel: 0, left: auto || 0, timer: null };
+    paintCard();
+    if (auto) card.timer = setInterval(() => { if (!card) return; card.left--; paintCard(); if (card.left <= 0) pressCard(0); }, 1000);
+    ui.done.hidden = false;
+  }
+  function paintCard() {
+    if (!card) return;
+    card.btns.forEach((b, i) => { b.classList.toggle('lit', i === card.sel); b.textContent = card.buttons[i].label + (i === 0 && card.left > 0 ? ' (' + card.left + ')' : ''); });
+  }
+  function pressCard(i) {
+    if (!card) return;
+    const b = card.buttons[i]; if (card.timer) clearInterval(card.timer); card = null; ui.done.hidden = true;
+    sfx('select'); if (b && b.fn) b.fn();
+  }
+  function cardKey(k) {
+    if (!card || ui.done.hidden) return false;
+    if (k === ' ' || k === 'Enter' || k === 'e') pressCard(card.sel);
+    else if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') { card.sel = (card.sel + 1) % card.btns.length; if (card.timer) { clearInterval(card.timer); card.timer = null; card.left = 0; } paintCard(); sfx('blip'); }
+    return true;
+  }
   function setPrompt(html) { if (html) { ui.prompt.innerHTML = html; ui.prompt.hidden = false; } else ui.prompt.hidden = true; }
 
   let dlg = null;
@@ -1475,6 +1506,7 @@
     if (caps[k]) caps[k].classList.add('on');
     if (!first) return;
     if (dlg) { if (k === 'Enter' || k === ' ' || k === 'e') advance(); return; }
+    if (cardKey(k)) return;
     if (k === ' ') jump();
     if (k === 'e') interact();
   }
@@ -1520,7 +1552,7 @@
   let mtime = 0;
 
   function reset() {
-    state = 'intro';
+    state = 'intro'; stage2 = false; QKEY = 'somi-quest-v1'; QUESTS = window.SOMI_QUESTS || []; card = null;
     P.set(HOME_X + 2.6, F15, 5.85); yaw = Math.PI / 2; vy = 0; floorY = F15;
     car.position.y = F15; doorsOpen = 0; doorTarget = 0; showCarFloor(15);
     haeunFollow = false; haeunMet = false; schoolEnded = false; followers = []; bang.visible = false;
@@ -1577,15 +1609,23 @@
   // Walk-around RPG (2~10장): free roaming + quest chain (quests.js)
   // stage: talk (giver's intro) → task (collect / visit / wash / go / elevator) → back (report to giver) → game (mini game) → next quest
   // ===================================================================
-  const QUESTS = window.SOMI_QUESTS || [];
-  const QKEY = 'somi-quest-v1';
+  let QUESTS = window.SOMI_QUESTS || [];
+  let QKEY = 'somi-quest-v1';
   let qi = 0, qStage = 'talk', qGot = 0, qItems = [], schoolEnded = false, followers = [];
-  const chOfQuest = q => +q.id.slice(1, q.id.indexOf('-'));
+  // 2단계 (받아쓰기 하루): stage2가 true면 QUESTS는 그날(round 회)의 퀘스트 10개. 진행은 'somi-quest2-v1'에 {round, day, qi, id, qStage, qGot}
+  const STAGE_KEY = 'somi-stage-v1', Q2KEY = 'somi-quest2-v1';
+  let stage2 = false, round = 1, dayNo = 1;
+  const chOfQuest = q => q.ch || +q.id.slice(1, q.id.indexOf('-'));
   const curQ = () => QUESTS[qi];
   const curCh = () => { const q = curQ(); return q ? chOfQuest(q) : 10; };
-  function qSave() { try { const q = curQ(); localStorage.setItem(QKEY, JSON.stringify({ qi, id: q ? q.id : 'end', qStage: qStage === 'task' || qStage === 'back' ? qStage : (qStage === 'game' ? 'game' : 'talk'), qGot })); } catch (e) {} }
+  function qSave() { try { const q = curQ(); localStorage.setItem(QKEY, JSON.stringify({ qi, id: q ? q.id : 'end', qStage: qStage === 'task' || qStage === 'back' ? qStage : (qStage === 'game' ? 'game' : 'talk'), qGot, round, day: dayNo })); } catch (e) {} }
   function qLoad() {
     let s = null; try { s = JSON.parse(localStorage.getItem(QKEY) || 'null'); } catch (e) {}
+    if (stage2) {
+      round = s && s.round >= 1 ? s.round : 1; dayNo = s && s.day >= 1 ? s.day : 1;
+      QUESTS = SomiSpell.dayQuests(round);
+      if (!s || s.round !== round) { qi = 0; qStage = 'talk'; qGot = 0; return; }
+    }
     if (s && s.qi >= 0) {
       const byId = s.id === 'end' ? QUESTS.length : QUESTS.findIndex(q => q.id === s.id);
       qi = byId >= 0 ? byId : Math.min(s.qi, QUESTS.length); qStage = s.qStage || 'talk'; qGot = s.qGot || 0;
@@ -1671,8 +1711,9 @@
   function questHUD() {
     const q = curQ();
     if (!q) { setMission('🌙 소미의 하루 끝! 수고했어요'); return; }
-    const chap = (window.SOMI_CHAPTERS || []).find(c => c.ch === chOfQuest(q));
-    if (chap) document.querySelector('.hud.title p').textContent = chap.ch + '장 · ' + chap.title;
+    const chap = !q.stage2 && (window.SOMI_CHAPTERS || []).find(c => c.ch === chOfQuest(q));
+    if (q.stage2) document.querySelector('.hud.title p').textContent = '2단계 · 받아쓰기 ' + round + '회 · ' + dayNo + '일째';
+    else if (chap) document.querySelector('.hud.title p').textContent = chap.ch + '장 · ' + chap.title;
     let goal = '';
     if (qStage === 'talk') goal = (isFollower(q.npc) ? '' : q.place + '의 ') + '<b>' + q.npc + '</b>에게 말 걸기';
     else if (qStage === 'task') goal = '<b>' + q.task.text + '</b>' + (q.task.type === 'collect' ? ' (' + qGot + '/' + q.task.n + ')' : '');
@@ -1721,6 +1762,8 @@
   both('단지', '놀이터', [[-26.5, 30.6], [-31.5, 30.6]]);
   both('단지', '우리 동 앞', [[0, 12], [9, 7.6]]);
   EDGES.push(['우리 동 앞', '우리 집 15층', [[ELEV.x, ELEV.z]], '엘리베이터']);
+  const ELEV15 = { x: 20.6, z: CZ };
+  EDGES.push(['우리 집 15층', '우리 동 앞', [[ELEV15.x, ELEV15.z, F15]], '엘리베이터']);
   function routeTo(from, to) {
     const prev = { [from]: null }, queue = [from];
     while (queue.length) {
@@ -1843,7 +1886,7 @@
     SomiGames.play(q.id, win => {
       if (!win) { questHUD(); return; }
       talk(q.outro.map(([who, text]) => ({ who, text })), nextQuest);
-    });
+    }, q.game ? { name: q.title, spec: q.game, theme: q.theme } : undefined);
   }
   // talking to the giver at the start of a quest
   function questIntro(q) {
@@ -1861,7 +1904,8 @@
   function nextQuest() {
     qi++; qStage = 'talk'; qGot = 0; qSave();
     const q = curQ();
-    if (window.SomiSave) SomiSave.set(q ? chOfQuest(q) : 10);
+    if (window.SomiSave && !stage2) SomiSave.set(q ? chOfQuest(q) : 10);
+    if (!q && stage2) { endDay(); return; }
     setSky(skyFor(curCh()));
     placeNPCs(); spawnItems(); questHUD();
     if (!q) { endGame(); return; }
@@ -1869,14 +1913,34 @@
   }
   function endGame() {
     schoolEnded = true; setPrompt('');
-    const n = window.SomiWallet ? SomiWallet.count() : 0;
-    ui.done.querySelector('h2').textContent = '소미의 하루 끝! 🌙';
-    ui.done.querySelector('p').innerHTML = '학교 수업, 방과후, 상경태권도, 큰 놀이터를 지나<br>밤이 되어 15층 우리 집에 돌아왔어요.<br>소미 코인 <b>' + n + '</b> / 100개 · 잘 자, 소미!';
-    const b = ui.done.querySelector('button'); b.textContent = '처음부터 다시 하기 ▶';
-    b.onclick = () => { try { localStorage.removeItem(QKEY); } catch (e) {} if (window.SomiSave) SomiSave.clear(); reset(); };
-    const r = document.getElementById('restart'); if (r) r.hidden = true;
-    ui.done.hidden = false;
+    const n = window.SomiWallet ? SomiWallet.count1() : 0;
+    try { localStorage.setItem(STAGE_KEY, '2'); } catch (e) {}
+    showCard('1단계 끝! 소미의 하루 🌙', '학교 수업, 방과후, 상경태권도, 큰 놀이터를 지나<br>밤이 되어 15층 우리 집에 돌아왔어요.<br>소미 코인 <b>' + n + '</b> / 100개 · 잘 자, 소미!<br><br><b>2단계: 받아쓰기 하루</b>가 열렸어요!', [
+      { label: '2단계 시작하기 ▶', fn: () => startStage2() },
+      { label: '1단계 처음부터', fn: () => { try { localStorage.removeItem('somi-quest-v1'); } catch (e) {} if (window.SomiSave) SomiSave.clear(); reset(); } }
+    ]);
     if (sfx) sfx('win');
+  }
+  // ---------- 2단계: 받아쓰기 하루 루틴 ----------
+  window.__somiStage2 = () => { try { return localStorage.getItem(STAGE_KEY) === '2'; } catch (e) { return false; } };
+  function startStage2() {
+    stage2 = true; QKEY = Q2KEY;
+    try { localStorage.setItem(STAGE_KEY, '2'); } catch (e) {}
+    let s = null; try { s = JSON.parse(localStorage.getItem(Q2KEY) || 'null'); } catch (e) {}
+    if (!s) { round = 1; dayNo = 1; QUESTS = SomiSpell.dayQuests(1); qi = 0; qStage = 'talk'; qGot = 0; qSave(); }
+    startSchool(true);
+  }
+  function endDay() {
+    schoolEnded = true; setPrompt(''); setSky('night');
+    const R = SomiSpell.ROUNDS, next = round % R.length + 1;
+    if (sfx) sfx('win');
+    showCard('🌙 ' + dayNo + '일째 하루 끝!', '받아쓰기 <b>' + round + '회</b>(' + R[round - 1][0] + ')를 다 연습했어요.<br>쿨쿨… 잘 자, 소미!<br><br>내일 아침에는 <b>' + next + '회</b> 받아쓰기가 기다려요.', [
+      { label: '다음 날 아침 ▶', fn: () => startDay(next, dayNo + 1) }
+    ], 8);
+  }
+  function startDay(r, d) {
+    round = r; dayNo = d; QUESTS = SomiSpell.dayQuests(r); qi = 0; qStage = 'talk'; qGot = 0; qSave();
+    startSchool(true);
   }
   const steps = lines => lines.map(([who, text]) => ({ who, text }));
   function nearNPC() {
@@ -1898,6 +1962,7 @@
     { at: () => P.z > 40 && P.y < 1 && near2(SANG_OUT, 1.9), text: '상경프라자 안으로 들어가기', go: () => tp(SANG_IN.x, 0, SANG_IN.z + 0.5, 0) },
     { at: () => inSangga(P) && P.y < 1 && near2(SANG_IN, 1.5), text: '상가 밖으로 나가기', go: () => tp(SANG_OUT.x, 0, SANG_OUT.z - 2.2, Math.PI) },
     { at: () => { const q = curQ(); return q && qStage === 'task' && q.task.type === 'elevator' && P.y < 1 && P.z > -100 && near2(ELEV, 1.8); }, text: '엘리베이터 타고 <b>15층</b>으로', go: () => rideUp() },
+    { at: () => { const g = questGoal(); return P.y > 20 && near2(ELEV15, 1.6) && g && g.place !== '우리 집 15층'; }, text: '엘리베이터 타고 <b>1층</b>으로', go: () => rideUp(-1) },
     { at: () => P.y < 1 && P.z > -100 && P.z < 40 && near2(ELEV, 1.8), text: '엘리베이터 (지금은 놀이 시간!)', go: () => { sfx('bad'); setMission('지금은 집에 갈 시간이 아니에요. <b>미션</b>을 따라가요'); warnT = 2.5; } }
   ];
   const activePortal = () => PORTALS.find(p => p.at());
@@ -1937,7 +2002,8 @@
     vy = 0; floorY = 0; camReady = false;
     car.position.y = 0; doorsOpen = 0; doorTarget = 0;
     qLoad();
-    if (inside) {
+    if (inside && stage2 && qi === 0 && qStage === 'talk') { P.set(HOME_X + 2.6, F15, 5.85); yaw = Math.PI / 2; }
+    else if (inside) {
       const q = curQ(), after = qStage === 'back' || qStage === 'game';
       let pl = q ? q.place : '우리 집 15층';
       if (q && q.task && after && q.task.type === 'elevator') pl = '우리 집 15층';
@@ -1948,33 +2014,38 @@
     mon.position.set(P.x - 1, P.y, P.z - 1);
     setSky(skyFor(curCh()));
     placeNPCs(); spawnItems(); questHUD();
-    if (!curQ()) { endGame(); return; }
+    if (!curQ()) { if (stage2) endDay(); else endGame(); return; }
     const q = curQ(); if (isFollower(q.npc) && qStage === 'talk') autoTalk(q, () => { if (qStage === 'talk') questIntro(q); });
+    if (stage2 && qi === 0 && qStage === 'talk') { setMission('☀️ ' + dayNo + '일째 아침! 받아쓰기 <b>' + round + '회</b> 하는 날'); setTimeout(() => { if (!dlg && qi === 0 && qStage === 'talk' && state === 'school' && !(window.SomiGames && SomiGames.active)) questIntro(q); }, 1600); }
   }
   // ride up from 1F to 15F at night
-  let rideIn = false, rideOpen = false;
-  function rideUp() {
+  // dir 1: 1층 → 15층 (퀘스트 task), dir -1: 15층 → 1층 (2단계 아침에 집을 나설 때)
+  let rideIn = false, rideOpen = false, rideDir = 1;
+  function rideUp(dir) {
+    rideDir = dir === -1 ? -1 : 1;
     state = 'rideUp'; rideT = 0; rideIn = false; rideOpen = false; setPrompt('');
-    car.position.y = 0; showCarFloor(1); doorTarget = 1; sfx('ding'); setTimeout(() => sfx('door'), 250);
+    car.position.y = rideDir > 0 ? 0 : F15; showCarFloor(rideDir > 0 ? 1 : 15); doorTarget = 1; sfx('ding'); setTimeout(() => sfx('door'), 250);
     setMission('띵동! 엘리베이터 문이 열려요');
   }
   function updateRideUp(dt) {
     rideT += dt;
+    const y0 = rideDir > 0 ? 0 : F15, y1 = rideDir > 0 ? F15 : 0;
     if (!rideIn && rideT > 1.4) {
-      rideIn = true; P.set(CX + 0.1, 0, CZ); yaw = -Math.PI / 2; doorTarget = 0; sfx('door'); camReady = false;
+      rideIn = true; P.set(CX + 0.1, y0, CZ); yaw = -Math.PI / 2; doorTarget = 0; sfx('door'); camReady = false;
       followers.forEach(w => NPC[w].m.root.visible = false);
-      ui.floor.hidden = false; ui.floor.textContent = 1; setMission('<b>15층</b>으로 올라가는 중');
+      ui.floor.hidden = false; ui.floor.textContent = rideDir > 0 ? 1 : 15; setMission(rideDir > 0 ? '<b>15층</b>으로 올라가는 중' : '<b>1층</b>으로 내려가는 중');
     }
     if (rideIn && rideT > 2.8 && !rideOpen) {
       const u = Math.min(1, (rideT - 2.8) / 6), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
-      car.position.y = F15 * e; P.y = car.position.y;
+      car.position.y = y0 + (y1 - y0) * e; P.y = car.position.y;
       const fl = Math.max(1, Math.min(15, Math.round(car.position.y / FLOOR_H) + 1)); showCarFloor(fl); ui.floor.textContent = fl;
-      if (u >= 1) { rideOpen = true; doorTarget = 1; ui.floor.hidden = true; sfx('ding'); setTimeout(() => sfx('door'), 300); setMission('15층 도착! 띵동'); }
+      if (u >= 1) { rideOpen = true; doorTarget = 1; ui.floor.hidden = true; sfx('ding'); setTimeout(() => sfx('door'), 300); setMission(rideDir > 0 ? '15층 도착! 띵동' : '1층 도착! 띵동'); }
     }
     if (rideOpen && rideT > 10.2) {
-      state = 'school'; P.set(CORE_X - 1.1, F15, CZ); yaw = -Math.PI / 2; camReady = false; doorTarget = 0;
-      followers.forEach((w, i) => { const r = NPC[w].m.root; r.visible = true; r.position.set(CORE_X - 0.2 + i * 0.4, F15, CZ + (i ? 0.45 : -0.45)); });
-      const q = curQ(); if (q && qStage === 'task') taskDone(q);
+      state = 'school'; P.set(rideDir > 0 ? CORE_X - 1.1 : 18.2, y1, CZ); yaw = -Math.PI / 2; camReady = false; doorTarget = 0;
+      followers.forEach((w, i) => { const r = NPC[w].m.root; r.visible = true; r.position.set((rideDir > 0 ? CORE_X - 0.2 : 19.1) + i * 0.4, y1, CZ + (i ? 0.45 : -0.45)); });
+      const q = curQ(); if (rideDir > 0 && q && qStage === 'task') taskDone(q);
+      questHUD();
     }
   }
   function updateSchool(dt, t) {
@@ -2392,7 +2463,7 @@
   if (document.fonts) document.fonts.ready.then(() => {
     signs.forEach(s => { if (s.m.map) s.m.map.dispose(); s.m.map = label.apply(null, s.args); s.m.needsUpdate = true; });
   });
-  if (window.SomiTitle) SomiTitle.onStart(mode => mode === 'school' ? startSchool(true) : reset()); else reset();
+  if (window.SomiTitle) SomiTitle.onStart(mode => mode === 'stage2' ? startStage2() : mode === 'school' ? startSchool(true) : reset()); else reset();
   window.__somiState = () => state;
   requestAnimationFrame(frame);
 })();

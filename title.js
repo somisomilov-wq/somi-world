@@ -62,7 +62,7 @@
     SomiSave.set(ch);
     const sv = SomiSave.get();
     if (window.SomiSound) SomiSound.play('coin');
-    toast('💾 저장했어요!', '다음에 "이어하기"로 ' + sv.ch + '장부터 시작해요');
+    toast('💾 저장했어요!', window.__somiStage2 && __somiStage2() ? '다음에 2단계 받아쓰기 하루로 이어서 해요' : '다음에 "이어하기"로 ' + sv.ch + '장부터 시작해요');
   }
   // 전체 화면 (클로드 화면 안에서는 쓰지 않음)
   const canFull = window.top === window && !!document.documentElement.requestFullscreen;
@@ -97,11 +97,19 @@
   }
   ['pointerdown', 'keydown'].forEach(t => window.addEventListener(t, () => { if (started) goFull(); }, true));
 
-  let coins = 0;
-  try { coins = Object.keys(JSON.parse(localStorage.getItem('somi-coins-v1') || '{}')).length; } catch (e) {}
+  let coins = 0, coins2 = 0;
+  try { const ids = Object.keys(JSON.parse(localStorage.getItem('somi-coins-v1') || '{}')); coins = ids.filter(id => /^c\d/.test(id)).length; coins2 = ids.filter(id => /^b\d/.test(id)).length; } catch (e) {}
+  // 2단계: 1단계를 끝냈으면(마지막 퀘스트까지 갔거나 1단계 코인 100개) 받아쓰기 하루가 열려 있어요
+  let stage2 = false;
+  try {
+    const q1 = JSON.parse(localStorage.getItem('somi-quest-v1') || 'null');
+    stage2 = localStorage.getItem('somi-stage-v1') === '2' || (q1 && q1.id === 'end') || coins >= 100;
+    if (stage2) localStorage.setItem('somi-stage-v1', '2');
+  } catch (e) {}
+  let day2 = null; try { day2 = JSON.parse(localStorage.getItem('somi-quest2-v1') || 'null'); } catch (e) {}
   const el = document.createElement('div');
   el.className = 'ttl';
-  el.innerHTML = '<div class="ttl-stars"></div><div class="ttl-top"><span>1P</span><span>소미 코인 <b>' + coins + '</b>/100</span><span>CREDIT <b class="cr">0</b></span></div>' +
+  el.innerHTML = '<div class="ttl-stars"></div><div class="ttl-top"><span>1P</span><span>소미 코인 <b>' + coins + '</b>/100' + (stage2 ? ' · 받아쓰기 <b>' + coins2 + '</b>/160' : '') + '</span><span>CREDIT <b class="cr">0</b></span></div>' +
     '<h1 class="ttl-logo" aria-label="소미 월드"><span>소</span><span>미</span><span class="gap"></span><span>월</span><span>드</span></h1>' +
     '<div class="ttl-sub">SOMI WORLD</div><canvas width="50" height="30" aria-hidden="true"></canvas>' +
     '<div class="ttl-press">PRESS SPACE<small>스페이스를 눌러 시작!</small></div>' +
@@ -123,10 +131,13 @@
   let save = SomiSave.get(), menu = null, pick = 0;
   function buildMenu() {
     save = SomiSave.get();
-    if (!save) return;
+    if (!save && !stage2) return;
     const press = el.querySelector('.ttl-press');
-    press.outerHTML = '<div class="ttl-menu"><button type="button" data-m="0">▶ 이어하기<small>' + save.ch + '장 · ' + chTitle(save.ch) + '</small></button>' +
-      '<button type="button" data-m="1">★ 새로하기<small>1장부터 (코인은 그대로)</small></button></div><div class="ttl-hint">← → 로 고르고 스페이스!</div>';
+    const r2 = day2 && day2.round ? day2.round : 1, d2 = day2 && day2.day ? day2.day : 1;
+    press.outerHTML = '<div class="ttl-menu">' + (stage2
+      ? '<button type="button" data-m="0">▶ 2단계 받아쓰기 하루<small>' + d2 + '일째 · 급수표 ' + r2 + '회</small></button><button type="button" data-m="1">★ 1단계 다시 놀기<small>1장부터 (코인은 그대로)</small></button>'
+      : '<button type="button" data-m="0">▶ 이어하기<small>' + save.ch + '장 · ' + chTitle(save.ch) + '</small></button><button type="button" data-m="1">★ 새로하기<small>1장부터 (코인은 그대로)</small></button>') +
+      '</div><div class="ttl-hint">← → 로 고르고 스페이스!</div>';
     menu = el.querySelector('.ttl-menu');
     menu.querySelectorAll('button').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); pick = +b.dataset.m; paintMenu(); go(); }));
     paintMenu();
@@ -136,16 +147,17 @@
   function go() {
     if (started) return; started = true;
     goFull();
-    const cont = menu && pick === 0, ch = cont ? save.ch : 1;
+    const cont = menu && pick === 0, ch = cont && save ? save.ch : 1;
     if (menu && !cont) { SomiSave.clear(); try { localStorage.removeItem('somi-quest-v1'); } catch (e) {} }
     if (window.SomiSound) { SomiSound.unlock(); SomiSound.play('start'); setTimeout(() => SomiSound.say('소미', '소미 월드! 시작!'), 500); }
     el.querySelector('.cr').textContent = '1';
     el.classList.add('go');
-    if (menu) { menu.nextSibling.remove(); menu.outerHTML = '<div class="ttl-press">GET READY!<small>' + (cont ? ch + '장부터 이어서 해요' : '소미의 하루가 시작돼요') + '</small></div>'; }
+    if (menu) { menu.nextSibling.remove(); menu.outerHTML = '<div class="ttl-press">GET READY!<small>' + (cont && stage2 ? '2단계 받아쓰기 하루가 시작돼요' : cont ? ch + '장부터 이어서 해요' : '소미의 하루가 시작돼요') + '</small></div>'; }
     else el.querySelector('.ttl-press').innerHTML = 'GET READY!<small>소미의 하루가 시작돼요</small>';
     setTimeout(() => {
       el.classList.add('out');
-      if (cont && ch >= 2) { if (window.SomiSound) SomiSound.music('world'); if (onStart) onStart('school'); }
+      if (cont && stage2) { if (window.SomiSound) SomiSound.music('world'); if (onStart) onStart('stage2'); }
+      else if (cont && ch >= 2) { if (window.SomiSound) SomiSound.music('world'); if (onStart) onStart('school'); }
       else { if (window.SomiSound) SomiSound.music('world'); if (onStart) onStart(); }
     }, 1100);
     setTimeout(() => el.remove(), 1700);
